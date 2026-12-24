@@ -1,605 +1,923 @@
-```react
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import {
-  Leaf, ScanLine, Stethoscope, Droplets, Sparkles, Search, HeartPulse,
-  Sun, ShieldAlert, CheckCircle2, Plus, Trash2, Upload, Send, User,
-  LogOut, Flame, Award, Calendar, Clock, ChevronRight, Menu, X,
-  Cloud, Wind, Thermometer, Sprout, AlertTriangle, Info, RefreshCw,
-  BookOpen, MessageCircle, Camera, Zap
-} from 'lucide-react';
-import { initializeApp } from 'firebase/app';
-import {
-  getAuth, signInAnonymously, signInWithCustomToken,
-  onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut
-} from 'firebase/auth';
-import {
-  getFirestore, doc, setDoc, deleteDoc, onSnapshot,
-  collection, addDoc, updateDoc
-} from 'firebase/firestore';
+<!DOCTYPE html>
 
-/* ============================================================================
- * FIREBASE INITIALIZATION (Rules 1, 2, 3 Compliant)
- * ============================================================================ */
-const hasFirebaseConfig = typeof __firebase_config !== 'undefined' && __firebase_config;
-let app, auth, db;
-const appId = typeof __app_id !== 'undefined' ? __app_id : 'plantora-app';
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#071408">
 
-if (hasFirebaseConfig) {
-  try {
-    const firebaseConfig = JSON.parse(__firebase_config);
-    app = initializeApp(firebaseConfig);
-    auth = getAuth(app);
-    db = getFirestore(app);
-  } catch (e) {
-    console.warn('Firebase init fallback:', e);
+<title>PLANTORA</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  background: #071408;
+  color: white;
+  padding-bottom: 90px;
+  min-height: 100vh;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 25px 20px;
+}
+
+.logo {
+  font-size: 25px;
+  font-weight: bold;
+  color: #a5ed80;
+}
+
+.profile {
+  background: #244c2a;
+  border-radius: 50%;
+  width: 45px;
+  height: 45px;
+  display: grid;
+  place-items: center;
+  font-size: 23px;
+}
+
+.screen {
+  display: none;
+  padding: 12px 20px;
+}
+
+.screen.active {
+  display: block;
+}
+
+.greeting {
+  margin: 30px 0 35px;
+}
+
+.greeting h1 {
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+
+.muted {
+  color: #9caf9c;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* FOUR MAIN OPTIONS */
+
+.quick-actions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.action {
+  background: linear-gradient(145deg,#244329,#102719);
+  border: 1px solid #52704b;
+  color: white;
+  border-radius: 35px;
+  height: 135px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 15px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: 0.25s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.action-icon {
+  font-size: 30px;
+}
+
+.action.active {
+  background: linear-gradient(145deg,#a5ed27,#38c64e);
+  color: #10210d;
+  border: 1px solid #a5ed27;
+  transform: translateY(-3px);
+  box-shadow: 0 5px 20px #74df3650;
+}
+
+/* DYNAMIC PANEL */
+
+.quick-panel {
+  margin-top: 22px;
+  background: linear-gradient(145deg,#193c20,#102619);
+  border: 1px solid #466c43;
+  border-radius: 22px;
+  padding: 20px;
+  min-height: 220px;
+  animation: appear 0.25s ease;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-/* ============================================================================
- * GEMINI API HELPER (with exponential backoff & structured/text support)
- * ============================================================================ */
-const GEMINI_API_KEY = '';
-const GEMINI_MODEL = 'gemini-3-flash-preview';
-
-async function callGemini({ prompt, systemInstruction, base64Image = null, mimeType = 'image/jpeg', jsonSchema = null }) {
-  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
-
-  const parts = [{ text: prompt }];
-  if (base64Image) {
-    parts.push({
-      inlineData: {
-        mimeType,
-        data: base64Image.includes(',') ? base64Image.split(',')[1] : base64Image
-      }
-    });
-  }
-
-  const payload = {
-    contents: [{ role: 'user', parts }],
-    ...(systemInstruction && {
-      systemInstruction: { parts: [{ text: systemInstruction }] }
-    }),
-    ...(jsonSchema && {
-      generationConfig: {
-        responseMimeType: 'application/json',
-        responseSchema: jsonSchema
-      }
-    })
-  };
-
-  let delay = 1000;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const res = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) throw new Error('Empty AI response');
-      return jsonSchema ? JSON.parse(text) : text;
-    } catch (err) {
-      if (attempt === 2) throw err;
-      await new Promise((r) => setTimeout(r, delay));
-      delay *= 2;
-    }
-  }
+.quick-panel h2 {
+  font-size: 21px;
+  margin-bottom: 8px;
 }
 
-/* ============================================================================
- * CURATED BOTANICAL DATABASE
- * ============================================================================ */
-const CURATED_PLANTS = [
-  {
-    id: 'monstera-deliciosa',
-    name: 'Monstera Deliciosa',
-    scientific: 'Monstera deliciosa',
-    category: 'Tropical',
-    family: 'Araceae',
-    origin: 'Central America',
-    light: 'Bright Indirect',
-    waterDays: 7,
-    waterMl: 450,
-    humidity: '60-80%',
-    temp: '18-30°C',
-    difficulty: 'Easy',
-    petSafe: false,
-    petNote: 'Toxic to cats & dogs (calcium oxalate crystals).',
-    funFact: 'Its iconic split leaves are called fenestrations and help withstand tropical storms.',
-    emoji: '🌿',
-    color: '#34d399',
-    description: 'Famous for its dramatic Swiss-cheese leaves, Monstera brings instant jungle elegance to bright indoor spaces.'
-  },
-  {
-    id: 'snake-plant',
-    name: 'Snake Plant',
-    scientific: 'Dracaena trifasciata',
-    category: 'Air-Purifying',
-    family: 'Asparagaceae',
-    origin: 'West Africa',
-    light: 'Low to Bright',
-    waterDays: 14,
-    waterMl: 200,
-    humidity: '30-50%',
-    temp: '15-29°C',
-    difficulty: 'Beginner',
-    petSafe: false,
-    petNote: 'Mildly toxic to pets if chewed.',
-    funFact: 'Releases oxygen at night, making it an ideal bedroom companion.',
-    emoji: '🪴',
-    color: '#4ade80',
-    description: 'Virtually indestructible architectural succulent that thrives on neglect and filters indoor air.'
-  },
-  {
-    id: 'golden-pothos',
-    name: 'Golden Pothos',
-    scientific: 'Epipremnum aureum',
-    category: 'Indoor',
-    family: 'Araceae',
-    origin: 'Mo’orea, French Polynesia',
-    light: 'Low to Medium',
-    waterDays: 7,
-    waterMl: 250,
-    humidity: '40-60%',
-    temp: '17-30°C',
-    difficulty: 'Beginner',
-    petSafe: false,
-    petNote: 'Toxic to cats & dogs if ingested.',
-    funFact: 'Often called "Devil’s Ivy" because it is nearly impossible to kill and stays green even in the dark.',
-    emoji: '🍃',
-    color: '#a3e635',
-    description: 'Fast-growing trailing vine with heart-shaped variegated leaves that looks stunning in hanging baskets.'
-  },
-  {
-    id: 'spider-plant',
-    name: 'Spider Plant',
-    scientific: 'Chlorophytum comosum',
-    category: 'Air-Purifying',
-    family: 'Asparagaceae',
-    origin: 'South Africa',
-    light: 'Bright Indirect',
-    waterDays: 6,
-    waterMl: 220,
-    humidity: '45-65%',
-    temp: '16-26°C',
-    difficulty: 'Easy',
-    petSafe: true,
-    petNote: '100% Safe for cats, dogs, and children.',
-    funFact: 'Produces tiny hanging "spiderettes" that you can snip and root in water within days.',
-    emoji: '🌱',
-    color: '#2dd4bf',
-    description: 'Cheerful arching foliage that is completely pet-friendly and excels at removing indoor pollutants.'
-  },
-  {
-    id: 'aloe-vera',
-    name: 'Aloe Vera',
-    scientific: 'Aloe barbadensis miller',
-    category: 'Succulent',
-    family: 'Asphodelaceae',
-    origin: 'Arabian Peninsula',
-    light: 'Direct Sun',
-    waterDays: 14,
-    waterMl: 180,
-    humidity: '20-40%',
-    temp: '13-27°C',
-    difficulty: 'Easy',
-    petSafe: false,
-    petNote: 'Mildly toxic to pets (saponins in outer rind).',
-    funFact: 'Its soothing clear gel has been used for skincare and burns for over 6,000 years.',
-    emoji: '🌵',
-    color: '#34d399',
-    description: 'Sculptural medicinal succulent storing healing gel inside plump, serrated green leaves.'
-  },
-  {
-    id: 'sweet-basil',
-    name: 'Sweet Basil',
-    scientific: 'Ocimum basilicum',
-    category: 'Herbs',
-    family: 'Lamiaceae',
-    origin: 'India & Tropical Asia',
-    light: 'Direct Sun',
-    waterDays: 2,
-    waterMl: 200,
-    humidity: '50-70%',
-    temp: '20-32°C',
-    difficulty: 'Medium',
-    petSafe: true,
-    petNote: 'Safe and aromatic for pets and kitchens.',
-    funFact: 'Pinching off flower buds keeps the plant producing sweeter, larger leaves all season.',
-    emoji: '🌿',
-    color: '#86efac',
-    description: 'Fragrant culinary herb that loves sunny windowsills and frequent light harvesting.'
-  },
-  {
-    id: 'peace-lily',
-    name: 'Peace Lily',
-    scientific: 'Spathiphyllum wallisii',
-    category: 'Flowering',
-    family: 'Araceae',
-    origin: 'Tropical Americas',
-    light: 'Medium Indirect',
-    waterDays: 5,
-    waterMl: 300,
-    humidity: '50-75%',
-    temp: '18-28°C',
-    difficulty: 'Easy',
-    petSafe: false,
-    petNote: 'Toxic to cats and dogs if chewed.',
-    funFact: 'Dramatically droops its leaves when thirsty, giving you a clear visual reminder to water!',
-    emoji: '🤍',
-    color: '#a7f3d0',
-    description: 'Graceful flowering houseplant sporting glossy deep-green foliage and serene white spathes.'
-  },
-  {
-    id: 'calathea-orbifolia',
-    name: 'Calathea Orbifolia',
-    scientific: 'Goeppertia orbifolia',
-    category: 'Tropical',
-    family: 'Marantaceae',
-    origin: 'Bolivia',
-    light: 'Bright Indirect',
-    waterDays: 5,
-    waterMl: 280,
-    humidity: '65-85%',
-    temp: '18-26°C',
-    difficulty: 'Advanced',
-    petSafe: true,
-    petNote: 'Completely pet-safe for furry friends.',
-    funFact: 'Known as a "prayer plant" because its striped leaves fold upward every evening.',
-    emoji: '🪴',
-    color: '#2dd4bf',
-    description: 'Show-stopping broad rounded leaves painted with silver-green pinstripes.'
-  }
-];
-
-const INITIAL_DEMO_GARDEN = [
-  {
-    id: 'demo-1',
-    name: 'Monstera Deliciosa',
-    nickname: 'Monty',
-    scientific: 'Monstera deliciosa',
-    emoji: '🌿',
-    health: 92,
-    moisture: 68,
-    growthStage: 'Mature',
-    waterDays: 7,
-    waterMl: 450,
-    lastWatered: new Date(Date.now() - 4 * 86400000).toISOString(),
-    petSafe: false,
-    light: 'Bright Indirect',
-    notes: [
-      { date: '2 days ago', text: 'New fenestrated leaf unfurling beautifully!' }
-    ]
-  },
-  {
-    id: 'demo-2',
-    name: 'Spider Plant',
-    nickname: 'Sunny',
-    scientific: 'Chlorophytum comosum',
-    emoji: '🌱',
-    health: 86,
-    moisture: 42,
-    growthStage: 'Growing',
-    waterDays: 6,
-    waterMl: 220,
-    lastWatered: new Date(Date.now() - 6 * 86400000).toISOString(),
-    petSafe: true,
-    light: 'Bright Indirect',
-    notes: [
-      { date: '5 days ago', text: 'Two baby spiderettes spotted on the runner.' }
-    ]
-  },
-  {
-    id: 'demo-3',
-    name: 'Aloe Vera',
-    nickname: 'Spike',
-    scientific: 'Aloe barbadensis miller',
-    emoji: '🌵',
-    health: 96,
-    moisture: 55,
-    growthStage: 'Mature',
-    waterDays: 14,
-    waterMl: 180,
-    lastWatered: new Date(Date.now() - 5 * 86400000).toISOString(),
-    petSafe: false,
-    light: 'Direct Sun',
-    notes: [
-      { date: '1 week ago', text: 'Rotated pot 90° for even sunlight.' }
-    ]
-  }
-];
-
-/* ============================================================================
- * AMBIENT FLOATING POLLEN & LEAF CANVAS
- * ============================================================================ */
-function BotanicalParticles() {
-  const canvasRef = useRef(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    let animId;
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-
-    const handleResize = () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    };
-    window.addEventListener('resize', handleResize);
-
-    const particles = Array.from({ length: 34 }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      r: Math.random() * 2.5 + 0.8,
-      vx: (Math.random() - 0.5) * 0.35,
-      vy: -Math.random() * 0.45 - 0.12,
-      alpha: Math.random() * 0.45 + 0.12,
-      hue: Math.random() > 0.78 ? '#facc15' : '#34d399',
-      wobble: Math.random() * Math.PI * 2
-    }));
-
-    const render = () => {
-      ctx.clearRect(0, 0, width, height);
-      for (const p of particles) {
-        p.wobble += 0.015;
-        p.x += p.vx + Math.sin(p.wobble) * 0.25;
-        p.y += p.vy;
-        if (p.y < -10) {
-          p.y = height + 10;
-          p.x = Math.random() * width;
-        }
-        if (p.x < -10) p.x = width + 10;
-        if (p.x > width + 10) p.x = -10;
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = p.hue;
-        ctx.globalAlpha = p.alpha;
-        ctx.shadowBlur = 12;
-        ctx.shadowColor = p.hue;
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-      animId = requestAnimationFrame(render);
-    };
-    render();
-
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      cancelAnimationFrame(animId);
-    };
-  }, []);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      className="fixed inset-0 pointer-events-none z-0 opacity-75"
-    />
-  );
+.quick-panel p {
+  color: #afc2ad;
+  font-size: 13px;
+  line-height: 1.6;
+  margin-bottom: 15px;
 }
 
-/* ============================================================================
- * REUSABLE ANIMATED HEALTH RING SVG
- * ============================================================================ */
-function HealthRing({ value = 85, size = 64, stroke = 6 }) {
-  const radius = (size - stroke) / 2;
-  const circ = 2 * Math.PI * radius;
-  const offset = circ - (Math.max(0, Math.min(100, value)) / 100) * circ;
-  const color = value >= 80 ? '#34d399' : value >= 50 ? '#fbbf24' : '#f87171';
+.panel-btn {
+  width: 100%;
+  padding: 14px;
+  margin-top: 9px;
+  border-radius: 13px;
+  border: 1px solid #547b4c;
+  background: #294d2d;
+  color: white;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
 
-  return (
-    <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
-        <circle
-          cx={size / 2} cy={size / 2} r={radius}
-          fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={stroke}
-        />
-        <circle
-          cx={size / 2} cy={size / 2} r={radius}
-          fill="none" stroke={color} strokeWidth={stroke}
-          strokeDasharray={circ} strokeDashoffset={offset}
-          strokeLinecap="round"
-          style={{ transition: 'stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1)' }}
-        />
-      </svg>
-      <span className="absolute text-xs font-bold text-emerald-50">{value}%</span>
+.panel-btn:active {
+  background: #477c3d;
+}
+
+.main-btn {
+  width: 100%;
+  padding: 15px;
+  border: none;
+  border-radius: 13px;
+  background: linear-gradient(90deg,#a5ed27,#39c46b);
+  color: #10210d;
+  font-weight: bold;
+  font-size: 15px;
+  margin-top: 12px;
+}
+
+/* DASHBOARD */
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 25px;
+}
+
+.stat {
+  background: #183720;
+  border: 1px solid #355d3a;
+  border-radius: 35px;
+  padding: 18px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stat-icon {
+  background: #315b36;
+  border-radius: 50%;
+  padding: 12px;
+  font-size: 21px;
+}
+
+.stat strong {
+  font-size: 23px;
+}
+
+.stat p {
+  color: #a7bba8;
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+.section-title {
+  margin: 28px 0 15px;
+  font-size: 21px;
+}
+
+.progress {
+  height: 12px;
+  background: #25422a;
+  border-radius: 20px;
+  margin-top: 12px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 65%;
+  height: 100%;
+  background: linear-gradient(90deg,#a5ed27,#23c88c);
+  border-radius: 20px;
+}
+
+.plant-card {
+  background: linear-gradient(145deg,#214726,#102919);
+  border: 1px solid #4b7045;
+  border-radius: 22px;
+  padding: 18px;
+}
+
+.plant-image {
+  width: 100%;
+  height: 170px;
+  display: grid;
+  place-items: center;
+  font-size: 90px;
+}
+
+.tag {
+  display: inline-block;
+  background: #345b39;
+  padding: 8px 12px;
+  border-radius: 25px;
+  font-size: 11px;
+  margin-right: 5px;
+}
+
+/* WATER / INFO CARDS */
+
+.info-card {
+  background: #193a21;
+  border: 1px solid #426b40;
+  padding: 20px;
+  border-radius: 20px;
+  margin-top: 17px;
+}
+
+.info-card h3 {
+  margin-bottom: 12px;
+}
+
+.info-card p {
+  color: #b1c5b1;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* SCANNER */
+
+.scanner-box {
+  position: relative;
+  width: 100%;
+  height: 390px;
+  border-radius: 22px;
+  background: #102317;
+  border: 1px solid #436b45;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.scanner-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: none;
+}
+
+.scanner-placeholder {
+  font-size: 90px;
+}
+
+.scan-frame {
+  position: absolute;
+  width: 190px;
+  height: 190px;
+  border: 3px solid #a5ed80;
+  border-radius: 25px;
+  box-shadow: 0 0 20px #a5ed8050;
+  pointer-events: none;
+}
+
+.scan-hint {
+  position: absolute;
+  bottom: 15px;
+  background: #244b2bdc;
+  border-radius: 25px;
+  padding: 12px 17px;
+  font-size: 12px;
+}
+
+.result {
+  display: none;
+  margin-top: 20px;
+  background: #193a21;
+  border: 1px solid #426b40;
+  padding: 20px;
+  border-radius: 18px;
+}
+
+.result h3 {
+  color: #a5ed80;
+  margin-bottom: 10px;
+}
+
+/* NAVIGATION */
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #102619;
+  border-top: 1px solid #345a38;
+  display: flex;
+  justify-content: space-around;
+  padding: 13px 3px;
+  z-index: 100;
+}
+
+.nav-item {
+  background: none;
+  border: none;
+  color: #849c88;
+  font-size: 11px;
+  cursor: pointer;
+  flex: 1;
+}
+
+.nav-item span {
+  display: block;
+  font-size: 22px;
+  margin-bottom: 5px;
+}
+
+.nav-item.active {
+  color: #a5ed80;
+}
+
+.empty {
+  text-align: center;
+  padding: 50px 10px;
+}
+
+.empty-icon {
+  font-size: 65px;
+  margin-bottom: 15px;
+}
+
+input[type=file] {
+  display: none;
+}
+
+@media(max-width:360px) {
+  .action {
+    height: 115px;
+    font-size: 10px;
+  }
+  .action-icon {
+    font-size: 25px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">🌿 PLANTORA</div>
+  <div class="profile">👤</div>
+</header>
+
+<!-- HOME -->
+
+<section class="screen active" id="home">
+
+  <div class="greeting">
+    <h1>Hi, Plant Lover! 🌱</h1>
+    <p class="muted">It's plant care time!</p>
+  </div>
+
+  <!-- FOUR OPTIONS -->
+
+  <div class="quick-actions">
+
+    <button class="action active"
+      onclick="selectAction('review',this)">
+      <span class="action-icon">🌱</span>
+      Review
+    </button>
+
+    <button class="action"
+      onclick="selectAction('water',this)">
+      <span class="action-icon">💧</span>
+      Water
+    </button>
+
+    <button class="action"
+      onclick="selectAction('fertilize',this)">
+      <span class="action-icon">🌿</span>
+      Fertilize
+    </button>
+
+    <button class="action"
+      onclick="selectAction('measure',this)">
+      <span class="action-icon">📷</span>
+      Measure
+    </button>
+
+  </div>
+
+  <!-- DYNAMIC CONTENT -->
+
+  <div class="quick-panel" id="quickPanel">
+
+    <h2>🌱 Plant Review</h2>
+    <p>Check your plant's health and discover possible problems.</p>
+
+    <button class="panel-btn" onclick="openScanner()">
+      📷 Scan Your Plant
+    </button>
+
+    <button class="panel-btn" onclick="showScreen('plants')">
+      🪴 My Plant History
+    </button>
+
+  </div>
+
+  <!-- STATS -->
+
+  <div class="stats">
+
+    <div class="stat">
+      <div class="stat-icon">🪴</div>
+      <div>
+        <strong id="plantCount">00</strong>
+        <p>My Plants</p>
+      </div>
     </div>
-  );
-}
 
-/* ============================================================================
- * MAIN APPLICATION COMPONENT
- * ============================================================================ */
-export default function App() {
-  // Navigation State
-  const [activeTab, setActiveTab] = useState('garden');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+    <div class="stat">
+      <div class="stat-icon">🍃</div>
+      <div>
+        <strong>--</strong>
+        <p>Health Score</p>
+      </div>
+    </div>
 
-  // Auth & Sync State
-  const [user, setUser] = useState(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [isGuest, setIsGuest] = useState(true);
-  const [toast, setToast] = useState(null);
+  </div>
 
-  // Garden & Gamification State
-  const [garden, setGarden] = useState(INITIAL_DEMO_GARDEN);
-  const [streak, setStreak] = useState(5);
-  const [xp, setXp] = useState(340);
-  const [wateredSplashId, setWateredSplashId] = useState(null);
-  const [healthModalPlant, setHealthModalPlant] = useState(null);
-  const [healthNoteInput, setHealthNoteInput] = useState('');
-  const [healthScoreInput, setHealthScoreInput] = useState(90);
+  <h2 class="section-title">Plant Care Activity</h2>
 
-  // Plant Identifier State
-  const [idImage, setIdImage] = useState(null);
-  const [idScanning, setIdScanning] = useState(false);
-  const [idResult, setIdResult] = useState(null);
+  <div class="progress">
+    <div class="progress-fill"></div>
+  </div>
 
-  // Plant Diagnosis State
-  const [diagImage, setDiagImage] = useState(null);
-  const [diagSymptomText, setDiagSymptomText] = useState('');
-  const [diagLoading, setDiagLoading] = useState(false);
-  const [diagResult, setDiagResult] = useState(null);
+  <h2 class="section-title">My Plants</h2>
 
-  // Water Calculator State
-  const [waterForm, setWaterForm] = useState({
-    plantType: 'Tropical',
-    potSize: 'Medium',
-    soilType: 'Well-Draining',
-    light: 'Bright Indirect',
-    humidity: 'Medium',
-    season: 'Spring/Summer'
+  <div class="plant-card">
+    <span class="tag">New Collection</span>
+    <span class="tag">Not Identified</span>
+
+    <div class="plant-image">🪴</div>
+
+    <h3>My Green Plant</h3>
+    <p class="muted">Scan to identify your plant.</p>
+  </div>
+
+</section>
+
+<!-- SCANNER -->
+
+<section class="screen" id="scanner">
+
+  <h1>Plant Scanner 📷</h1>
+
+  <p class="muted" style="margin-top:10px">
+    Capture a clear picture of your plant.
+  </p>
+
+  <div class="scanner-box">
+
+    <div class="scanner-placeholder" id="placeholder">
+      🌿
+    </div>
+
+    <img id="preview" alt="Selected plant">
+
+    <div class="scan-frame"></div>
+
+    <div class="scan-hint">
+      Keep your plant inside the frame
+    </div>
+
+  </div>
+
+  <button class="main-btn" onclick="openCamera()">
+    📷 Open Camera / Gallery
+  </button>
+<button class="main-btn" id="identifyBtn" onclick="identifyPlant()">
+  🌱 Identify Plant with AI
+</button>
+  <input type="file"
+  id="plantFile"
+  accept="image/*"
+  onchange="loadPlant(event)">
+
+  <div class="result" id="result">
+  <h3 id="resultTitle">Plant Identification</h3>
+  <p class="muted" id="resultText">
+    Select a plant image to begin.
+  </p>
+  </div>
+
+</section>
+
+<!-- PLANTS -->
+
+<section class="screen" id="plants">
+
+  <h1>My Plants 🌱</h1>
+
+  <p class="muted" style="margin-top:10px">
+    Your personal plant collection.
+  </p>
+
+  <div class="empty">
+    <div class="empty-icon">🪴</div>
+    <h3>No Identified Plants Yet</h3>
+    <p class="muted" style="margin-top:10px">
+      Scan your first plant to get started.
+    </p>
+
+    <button class="main-btn"
+      onclick="showScreen('scanner')">
+      Scan a Plant
+    </button>
+  </div>
+
+</section>
+
+<!-- WATER -->
+
+<section class="screen" id="water">
+
+  <h1>Water Monitor 💧</h1>
+
+  <p class="muted" style="margin-top:10px">
+    Understand your plant's water requirements.
+  </p>
+
+  <div class="info-card">
+
+    <h3>💧 Soil Moisture</h3>
+
+    <h1 style="margin:20px 0">
+      Not Measured
+    </h1>
+
+    <p>
+      Accurate soil moisture readings require
+      a physical soil moisture sensor.
+    </p>
+
+  </div>
+
+  <div class="info-card">
+    <h3>🌱 Watering Guide</h3>
+    <p>
+      Different plants need different amounts
+      of water. Identify your plant first to
+      get suitable watering recommendations.
+    </p>
+  </div>
+
+</section>
+
+<!-- AI CHAT -->
+
+<section class="screen" id="assistant">
+
+  <h1>Plant AI Assistant 🤖</h1>
+
+  <p class="muted" style="margin-top:10px">
+    Your personal plant care assistant.
+  </p>
+
+  <div class="info-card">
+    <h3>Coming Soon</h3>
+    <p>
+      Ask questions about plants, diseases,
+      fertilizers and plant care.
+    </p>
+  </div>
+
+</section>
+
+<!-- BOTTOM NAV -->
+
+<nav class="bottom-nav">
+
+  <button class="nav-item active"
+    onclick="showScreen('home',this)">
+    <span>⌂</span>Home
+  </button>
+
+  <button class="nav-item"
+    onclick="showScreen('scanner',this)">
+    <span>📷</span>Scan
+  </button>
+
+  <button class="nav-item"
+    onclick="showScreen('plants',this)">
+    <span>🌱</span>Plants
+  </button>
+
+  <button class="nav-item"
+    onclick="showScreen('water',this)">
+    <span>💧</span>Water
+  </button>
+
+  <button class="nav-item"
+    onclick="showScreen('assistant',this)">
+    <span>🤖</span>AI Chat
+  </button>
+
+</nav>
+
+<script>
+
+const BACKEND_URL = "https://script.google.com/macros/s/AKfycbytX7cQj5fXqgFgjlZbfvxfen6wYvpQBvm9baUcN4UTj4gX0UdW1e_LoUkz1wiYI-da/exec";
+
+let selectedPlantFile = null;
+
+// MAIN NAVIGATION
+function showScreen(id, button) {
+  document.querySelectorAll('.screen').forEach(screen => {
+    screen.classList.remove('active');
   });
 
-  // Plantora AI Chat State
-  const [chatMessages, setChatMessages] = useState([
-    {
-      role: 'assistant',
-      text: 'Hello! I am **Plantora AI**, your personal botanist. Ask me anything about watering, pests, leaf yellowing, propagation, or matching plants to your room!'
-    }
-  ]);
-  const [chatInput, setChatInput] = useState('');
-  const [chatLoading, setChatLoading] = useState(false);
-  const chatEndRef = useRef(null);
+  document.getElementById(id).classList.add('active');
 
-  // Plant Searcher State
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchCategory, setSearchCategory] = useState('All');
-  const [aiSearchResult, setAiSearchResult] = useState(null);
-  const [aiSearchLoading, setAiSearchLoading] = useState(false);
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.classList.remove('active');
+  });
 
-  // Sunlight Meter State
-  const [sunLevel, setSunLevel] = useState(65);
-
-  // Show sleek toast notification
-  const showToast = (msg, type = 'success') => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3200);
-  };
-
-  /* --------------------------------------------------------------------------
-   * FIREBASE AUTH EFFECT (Rule 3)
-   * -------------------------------------------------------------------------- */
-  useEffect(() => {
-    if (!auth) {
-      setAuthReady(true);
-      return;
-    }
-    const initAuth = async () => {
-      try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-      } catch (err) {
-        console.warn('Auth init skipped:', err.message);
+  if (button) {
+    button.classList.add('active');
+  } else {
+    document.querySelectorAll('.nav-item').forEach(item => {
+      if (item.getAttribute('onclick').includes(id)) {
+        item.classList.add('active');
       }
-    };
-    initAuth();
-    const unsub = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setIsGuest(!currentUser || currentUser.isAnonymous);
-      setAuthReady(true);
     });
-    return () => unsub();
-  }, []);
+  }
 
-  /* --------------------------------------------------------------------------
-   * FIRESTORE SYNC EFFECT (Rules 1 & 2)
-   * -------------------------------------------------------------------------- */
-  useEffect(() => {
-    if (!db || !user || user.isAnonymous) return;
-    const gardenRef = collection(db, 'artifacts', appId, 'users', user.uid, 'plants');
-    const unsub = onSnapshot(
-      gardenRef,
-      (snapshot) => {
-        if (!snapshot.empty) {
-          const items = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-          setGarden(items);
+  window.scrollTo(0, 0);
+}
+
+// FOUR MAIN OPTIONS
+function selectAction(type, element) {
+  document.querySelectorAll('.action').forEach(item => {
+    item.classList.remove('active');
+  });
+
+  element.classList.add('active');
+
+  const panel = document.getElementById('quickPanel');
+
+  const content = {
+    review: `
+      <h2>🌱 Plant Review</h2>
+      <p>Check your plant's health and identify it.</p>
+      <button class="panel-btn" onclick="openScanner()">📷 Scan Your Plant</button>
+      <button class="panel-btn" onclick="showScreen('plants')">🪴 My Plant History</button>
+    `,
+
+    water: `
+      <h2>💧 Water Monitor</h2>
+      <p>Understand your plant's watering requirements.</p>
+      <button class="panel-btn" onclick="showScreen('water')">💧 Check Moisture Status</button>
+      <button class="panel-btn" onclick="showScreen('plants')">🪴 Select My Plant</button>
+    `,
+
+    fertilize: `
+      <h2>🌿 Fertilizer Guide</h2>
+      <p>Explore plant nutrition and fertilizer information.</p>
+      <button class="panel-btn" onclick="showScreen('plants')">🪴 Select Your Plant</button>
+      <button class="panel-btn" onclick="openScanner()">📷 Scan Your Plant</button>
+    `,
+
+    measure: `
+      <h2>📷 Plant Scanner</h2>
+      <p>Capture a plant image for identification.</p>
+      <button class="panel-btn" onclick="showScreen('scanner')">📸 Open Plant Scanner</button>
+      <button class="panel-btn" onclick="openCamera()">🖼️ Choose From Gallery</button>
+    `
+  };
+
+  panel.innerHTML = content[type];
+}
+
+// SCANNER
+function openScanner() {
+  showScreen('scanner');
+}
+
+function openCamera() {
+  document.getElementById('plantFile').click();
+}
+
+// IMAGE PREVIEW
+function loadPlant(event) {
+  const file = event.target.files[0];
+
+  if (!file) return;
+
+  if (!file.type.startsWith('image/')) {
+    alert('Please select an image.');
+    return;
+  }
+
+  selectedPlantFile = file;
+
+  const imageURL = URL.createObjectURL(file);
+  const preview = document.getElementById('preview');
+
+  preview.src = imageURL;
+  preview.style.display = 'block';
+
+  document.getElementById('placeholder').style.display = 'none';
+  document.getElementById('result').style.display = 'block';
+
+  document.getElementById('resultTitle').textContent =
+    'Image Selected Successfully!';
+
+  document.getElementById('resultText').textContent =
+    'Now tap Identify Plant with AI.';
+
+  showScreen('scanner');
+}
+
+// COMPRESS IMAGE AND CONVERT TO BASE64
+function prepareImage(file) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    const reader = new FileReader();
+
+    reader.onload = function(event) {
+      image.onload = function() {
+        const canvas = document.createElement('canvas');
+
+        const maxSize = 1200;
+        let width = image.width;
+        let height = image.height;
+
+        if (width > height && width > maxSize) {
+          height = Math.round(height * maxSize / width);
+          width = maxSize;
+        } else if (height > maxSize) {
+          width = Math.round(width * maxSize / height);
+          height = maxSize;
         }
-      },
-      (err) => console.warn('Firestore listen error:', err.message)
-    );
-    return () => unsub();
-  }, [user]);
 
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chatMessages, chatLoading]);
+        canvas.width = width;
+        canvas.height = height;
 
-  /* --------------------------------------------------------------------------
-   * GOOGLE SIGN IN / OUT
-   * -------------------------------------------------------------------------- */
-  const handleGoogleSignIn = async () => {
-    if (!auth) {
-      showToast('Demo Mode Active: Cloud sync ready when deployed with Firebase.', 'info');
-      return;
-    }
-    try {
-      const provider = new GoogleAuthProvider();
-      const res = await signInWithPopup(auth, provider);
-      showToast(`Welcome, ${res.user.displayName || 'Gardener'}! Cloud sync enabled.`);
-    } catch (err) {
-      showToast('Sign-in popup closed or unavailable. Continuing in local demo mode.', 'info');
-    }
-  };
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0, width, height);
 
-  const handleSignOut = async () => {
-    if (!auth) return;
-    try {
-      await signOut(auth);
-      showToast('Signed out. Switched to Guest mode.', 'info');
-    } catch (err) {
-      console.warn(err);
-    }
-  };
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
 
-  /* --------------------------------------------------------------------------
-   * GARDEN CRUD HELPERS
-   * -------------------------------------------------------------------------- */
-  const addPlantToGarden = async (plantData) => {
-    const newPlant = {
-      id: `plant-${Date.now()}`,
-      name: plantData.name,
-      nickname: plantData.nickname || plantData.name.split(' ')[0],
-      scientific: plantData.scientific || plantData.name,
-      emoji: plantData.emoji || '🌿',
-      health: 92,
-      moisture: 75,
-      growthStage: 'Growing',
-      waterDays: Number(plantData.waterDays) || 7,
-      waterMl: Number(plantData.waterMl) || 300,
-      lastWatered: new Date().toISOString(),
-      petSafe: Boolean(plantData.petSafe),
-      light: plantData.light || 'Bright Indirect',
-      notes: [{ date: 'Today', text: 'Added to your Plantora Garden!' }]
+      image.onerror = reject;
+      image.src = event.target.result;
     };
 
-    setGarden((prev) => [newPlant, ...prev]);
-    setXp((x) => x + 40);
-    showToast(`${newPlant.name} added to My Garden! +40 XP`);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
-    if (db && user && !user.isAnonymous) {
-      try {
-        await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'plants', newPlant.id), newPlant);
-      } catch (e) {
-        console.warn('Sync save failed:', e.message);
-      }
+// REAL PLANT IDENTIFICATION
+async function identifyPlant() {
+  if (!selectedPlantFile) {
+    alert('Please select a plant image first.');
+    return;
+  }
+
+  if (BACKEND_URL === "PASTE_YOUR_WEB_APP_URL_HERE") {
+    alert('Please add your Web App URL in the code first.');
+    return;
+  }
+
+  const button = document.getElementById('identifyBtn');
+  const result = document.getElementById('result');
+  const title = document.getElementById('resultTitle');
+  const text = document.getElementById('resultText');
+
+  button.disabled = true;
+  button.textContent = '⏳ Identifying Plant...';
+
+  result.style.display = 'block';
+  title.textContent = '🌱 AI is examining your plant...';
+  text.textContent = 'Please wait. This may take a few seconds.';
+
+  try {
+    const base64Image = await prepareImage(selectedPlantFile);
+
+    const response = await fetch(BACKEND_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8'
+      },
+      body: JSON.stringify({
+        image: base64Image
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error('Backend request failed: ' + response.status);
     }
-  };
 
-  const waterPlantNow = async (plantId) => {
-    setWateredSplashId(plantId);
-    setTimeout(() => setWateredSplashId(null), 900);
+    const data = await response.json();
 
-    const updatedAt = new Date().toISOString();
-    setGarden((prev) =>
-      prev.map((p) =>
-        p.id === plantId
-          ? {
-    
+    if (data.error) {
+      throw new Error(data.error);
+    }
+
+    if (!data.results || data.results.length === 0) {
+      throw new Error('No plant match found. Try another clear photo.');
+    }
+
+    const plant = data.results[0];
+    const species = plant.species || {};
+
+    const scientificName =
+      species.scientificNameWithoutAuthor ||
+      species.scientificName ||
+      'Unknown';
+
+    const commonNames = species.commonNames || [];
+
+    const confidence = plant.score !== undefined
+      ? (plant.score * 100).toFixed(1) + '%'
+      : 'Not available';
+
+    title.textContent = '🌿 Plant Identified!';
+
+    text.innerHTML = `
+      <strong>Scientific Name:</strong><br>
+      ${escapeHTML(scientificName)}<br><br>
+
+      <strong>Common Names:</strong><br>
+      ${commonNames.length
+        ? commonNames.map(escapeHTML).join(', ')
+        : 'Not available'}<br><br>
+
+      <strong>AI Confidence:</strong><br>
+      ${escapeHTML(confidence)}<br><br>
+
+      <span style="color:#a5ed80">
+        Identification is an AI estimate. Please verify important results.
+      </span>
+    `;
+
+  } catch (error) {
+    title.textContent = '⚠️ Identification Failed';
+
+    text.textContent =
+      error.message +
+      ' Please check your internet connection and try again.';
+  }
+
+  button.disabled = false;
+  button.textContent = '🌱 Identify Plant with AI';
+}
+
+// SAFE TEXT DISPLAY
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, function(char) {
+    return {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[char];
+  });
+}
+
+</script>
+
+</body>
+</html>
