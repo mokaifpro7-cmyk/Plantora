@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#071408">
+<title>PLANTORA</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#071408;color:white;padding-bottom:90px;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:25px 20px}
+.logo{font-size:25px;font-weight:bold;color:#a5ed80}
+.profile{background:#244c2a;border-radius:50%;width:45px;height:45px;display:grid;place-items:center;font-size:23px}
+.screen{display:none;padding:12px 20px}.screen.active{display:block}
+.greeting{margin:30px 0 35px}.greeting h1{font-size:28px;margin-bottom:10px}
+.muted{color:#9caf9c;font-size:14px;line-height:1.6}
+.quick-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.action{background:linear-gradient(145deg,#244329,#102719);border:1px solid #52704b;color:white;border-radius:35px;height:135px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:15px;cursor:pointer;font-size:12px;transition:.25s;-webkit-tap-highlight-color:transparent}
+.action-icon{font-size:30px}.action.active{background:linear-gradient(145deg,#a5ed27,#38c64e);color:#10210d;border:1px solid #a5ed27;transform:translateY(-3px);box-shadow:0 5px 20px #74df3650}
+.quick-panel{margin-top:22px;background:linear-gradient(145deg,#193c20,#102619);border:1px solid #466c43;border-radius:22px;padding:20px;min-height:220px;animation:appear .25s ease}
+@keyframes appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.quick-panel h2{font-size:21px;margin-bottom:8px}.quick-panel p{color:#afc2ad;font-size:13px;line-height:1.6;margin-bottom:15px}
+.panel-btn{width:100%;padding:14px;margin-top:9px;border-radius:13px;border:1px solid #547b4c;background:#294d2d;color:white;font-size:14px;text-align:left;cursor:pointer}
+.panel-btn:active{background:#477c3d}
+.main-btn{width:100%;padding:15px;border:none;border-radius:13px;background:linear-gradient(90deg,#a5ed27,#39c46b);color:#10210d;font-weight:bold;font-size:15px;margin-top:12px;cursor:pointer}
+.main-btn:disabled{opacity:.6}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:25px}
+.stat{background:#183720;border:1px solid #355d3a;border-radius:35px;padding:18px 12px;display:flex;align-items:center;gap:12px}
+.stat-icon{background:#315b36;border-radius:50%;padding:12px;font-size:21px}.stat strong{font-size:23px}.stat p{color:#a7bba8;font-size:12px;margin-top:5px}
+.section-title{margin:28px 0 15px;font-size:21px}
+.progress{height:12px;background:#25422a;border-radius:20px;margin-top:12px;overflow:hidden}
+.progress-fill{width:65%;height:100%;background:linear-gradient(90deg,#a5ed27,#23c88c);border-radius:20px}
+.plant-card{background:linear-gradient(145deg,#214726,#102919);border:1px solid #4b7045;border-radius:22px;padding:18px}
+.plant-image{width:100%;height:170px;display:grid;place-items:center;font-size:90px}
+.tag{display:inline-block;background:#345b39;padding:8px 12px;border-radius:25px;font-size:11px;margin-right:5px}
+.info-card{background:#193a21;border:1px solid #426b40;padding:20px;border-radius:20px;margin-top:17px}
+.info-card h3{margin-bottom:12px}.info-card p{color:#b1c5b1;font-size:13px;line-height:1.7}
+.scanner-box{position:relative;width:100%;height:350px;border-radius:22px;background:#102317;border:1px solid #436b45;overflow:hidden;display:flex;align-items:center;justify-content:center;margin-top:20px}
+.scanner-box img,.scanner-box video{width:100%;height:100%;object-fit:contain;display:none}
+.scanner-placeholder{font-size:90px}
+.scan-frame{position:absolute;width:190px;height:190px;border:3px solid #a5ed80;border-radius:25px;box-shadow:0 0 20px #a5ed8050;pointer-events:none}
+.scan-hint{position:absolute;bottom:15px;background:#244b2bdc;border-radius:25px;padding:12px 17px;font-size:12px}
+.camera-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.camera-options .main-btn{margin-top:0}
+.secondary-btn{background:#294d2d;color:white;border:1px solid #547b4c}
+.result{display:none;margin-top:20px;background:#193a21;border:1px solid #426b40;padding:20px;border-radius:18px}
+.result h3{color:#a5ed80;margin-bottom:10px}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#102619;border-top:1px solid #345a38;display:flex;justify-content:space-around;padding:13px 3px;z-index:100}
+.nav-item{background:none;border:none;color:#849c88;font-size:11px;cursor:pointer;flex:1}
+.nav-item span{display:block;font-size:22px;margin-bottom:5px}.nav-item.active{color:#a5ed80}
+.empty{text-align:center;padding:50px 10px}.empty-icon{font-size:65px;margin-bottom:15px}
+input[type=file]{display:none}
+@media(max-width:360px){.action{height:115px;font-size:10px}.action-icon{font-size:25px}.scanner-box{height:310px}}
+</style>
+</head>
+<body>
+<header><div class="logo">🌿 PLANTORA</div><div class="profile">👤</div></header>
+
+<section class="screen active" id="home">
+  <div class="greeting"><h1>Hi, Plant Lover! 🌱</h1><p class="muted">It's plant care time!</p></div>
+  <div class="quick-actions">
+    <button class="action active" onclick="selectAction('review',this)"><span class="action-icon">🌱</span>Review</button>
+    <button class="action" onclick="selectAction('water',this)"><span class="action-icon">💧</span>Water</button>
+    <button class="action" onclick="selectAction('fertilize',this)"><span class="action-icon">🌿</span>Fertilize</button>
+    <button class="action" onclick="selectAction('measure',this)"><span class="action-icon">📷</span>Measure</button>
+  </div>
+  <div class="quick-panel" id="quickPanel">
+    <h2>🌱 Plant Review</h2><p>Check your plant's health and discover possible problems.</p>
+    <button class="panel-btn" onclick="openScanner()">📷 Scan Your Plant</button>
+    <button class="panel-btn" onclick="showScreen('plants')">🪴 My Plant History</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="stat-icon">🪴</div><div><strong id="plantCount">00</strong><p>My Plants</p></div></div>
+    <div class="stat"><div class="stat-icon">🍃</div><div><strong>--</strong><p>Health Score</p></div></div>
+  </div>
+  <h2 class="section-title">Plant Care Activity</h2><div class="progress"><div class="progress-fill"></div></div>
+  <h2 class="section-title">My Plants</h2>
+  <div class="plant-card"><span class="tag">New Collection</span><span class="tag">Not Identified</span><div class="plant-image">🪴</div><h3>My Green Plant</h3><p class="muted">Scan to identify your plant.</p></div>
+</section>
+
+<section class="screen" id="scanner">
+  <h1>Plant Scanner 📷</h1>
+  <p class="muted" style="margin-top:10px">Capture a clear picture of your plant.</p>
+  <div class="scanner-box">
+    <div class="scanner-placeholder" id="placeholder">🌿</div>
+    <img id="preview" alt="Selected plant">
+    <video id="cameraPreview" autoplay playsinline muted></video>
+    <div class="scan-frame" id="scanFrame"></div>
+    <div class="scan-hint" id="scanHint">Keep your plant inside the frame</div>
+  </div>
+  <div class="camera-options">
+    <button class="main-btn" onclick="openCameraOnly()">📷 Camera</button>
+    <button class="main-btn secondary-btn" onclick="openGallery()">🖼️ Gallery</button>
+  </div>
+  <button class="main-btn" id="captureBtn" onclick="capturePhoto()" style="display:none">📸 Capture Photo</button>
+  <button class="main-btn" id="identifyBtn" onclick="identifyPlant()">🌱 Identify Plant with AI</button>
+  <input type="file" id="galleryFile" accept="image/*" onchange="loadPlant(event)">
+  <div class="result" id="result"><h3 id="resultTitle">Plant Identification</h3><p class="muted" id="resultText">Select a plant image to begin.</p></div>
+</section>
+
+<section class="screen" id="plants">
+  <h1>My Plants 🌱</h1><p class="muted" style="margin-top:10px">Your personal plant collection.</p>
+  <div class="empty"><div class="empty-icon">🪴</div><h3>No Identified Plants Yet</h3><p class="muted" style="margin-top:10px">Scan your first plant to get started.</p><button class="main-btn" onclick="showScreen('scanner')">Scan a Plant</button></div>
+</section>
+
+<section class="screen" id="water">
+  <h1>Water Monitor 💧</h1><p class="muted" style="margin-top:10px">Understand your plant's water requirements.</p>
+  <div class="info-card"><h3>💧 Soil Moisture</h3><h1 style="margin:20px 0">Not Measured</h1><p>Accurate soil moisture readings require a physical soil moisture sensor.</p></div>
+  <div class="info-card"><h3>🌱 Watering Guide</h3><p>Different plants need different amounts of water. Identify your plant first to get suitable watering recommendations.</p></div>
+</section>
+
+<section class="screen" id="assistant">
+  <h1>Plant AI Assistant 🤖</h1><p class="muted" style="margin-top:10px">Your personal plant care assistant.</p>
+  <div class="info-card"><h3>Coming Soon</h3><p>Ask questions about plants, fertilizers and plant care.</p></div>
+</section>
+
+<nav class="bottom-nav">
+  <button class="nav-item active" onclick="showScreen('home',this)"><span>⌂</span>Home</button>
+  <button class="nav-item" onclick="showScreen('scanner',this)"><span>📷</span>Scan</button>
+  <button class="nav-item" onclick="showScreen('plants',this)"><span>🌱</span>Plants</button>
+  <button class="nav-item" onclick="showScreen('water',this)"><span>💧</span>Water</button>
+  <button class="nav-item" onclick="showScreen('assistant',this)"><span>🤖</span>AI Chat</button>
+</nav>
+
+<script>
+const BACKEND_URL = "https://script.google.com/macros/s/AKfycbytX7cQj5fXqgFgjlZbfvxfen6wYvpQBvm9baUcN4UTj4gX0UdW1e_LoUkz1wiYI-da/exec";
+let selectedPlantFile = null;
+let currentPreviewURL = null;
+let cameraStream = null;
+
+function showScreen(id, button) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const target = document.getElementById(id);
+  if (!target) return;
+  target.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+  if (button) button.classList.add('active');
+  else {
+    document.querySelectorAll('.nav-item').forEach(item => {
+      if (item.getAttribute('onclick').includes("'" + id + "'")) item.classList.add('active');
+    });
+  }
+  window.scrollTo(0,0);
+  if (id !== 'scanner') stopCamera();
+}
+function selectAction(type, element) {
+  document.querySelectorAll('.action').forEach(item => item.classList.remove('active'));
+  element.classList.add('active');
+  const content = {
+    review:`<h2>🌱 Plant Review</h2><p>Check your plant's health and identify it.</p><button class="panel-btn" onclick="openScanner()">📷 Scan Your Plant</button><button class="panel-btn" onclick="showScreen('plants')">🪴 My Plant History</button>`,
+    water:`<h2>💧 Water Monitor</h2><p>Understand your plant's watering requirements.</p><button class="panel-btn" onclick="showScreen('water')">💧 Check Moisture Status</button><button class="panel-btn" onclick="showScreen('plants')">🪴 Select My Plant</button>`,
+    fertilize:`<h2>🌿 Fertilizer Guide</h2><p>Explore plant nutrition and fertilizer information.</p><button class="panel-btn" onclick="showScreen('plants')">🪴 Select Your Plant</button><button class="panel-btn" onclick="openScanner()">📷 Scan Your Plant</button>`,
+    measure:`<h2>📷 Plant Scanner</h2><p>Capture a plant image for identification.</p><button class="panel-btn" onclick="openScanner()">📸 Open Plant Scanner</button><button class="panel-btn" onclick="openGallery()">🖼️ Choose From Gallery</button>`
+  };
+  document.getElementById('quickPanel').innerHTML = content[type];
+}
+function openScanner(){showScreen('scanner');}
+function openGallery(){stopCamera();showScreen('scanner');document.getElementById('galleryFile').click();}
+async function openCameraOnly(){
+  showScreen('scanner');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alert('Live camera is not available here. Open PLANTORA using its HTTPS website in Chrome, or use Gallery.');
+    return;
+  }
+  try {
+    stopCamera();
+    cameraStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    const video = document.getElementById('cameraPreview');
+    video.srcObject = cameraStream;
+    video.style.display = 'block';
+    document.getElementById('preview').style.display = 'none';
+    document.getElementById('placeholder').style.display = 'none';
+    document.getElementById('scanFrame').style.display = 'block';
+    document.getElementById('scanHint').textContent = 'Position your plant, then capture';
+    document.getElementById('captureBtn').style.display = 'block';
+    document.getElementById('result').style.display = 'none';
+    await video.play();
+  } catch(error) {
+    stopCamera();
+    alert('Camera could not open. Allow camera permission and use the HTTPS website in Chrome. You can also choose Gallery.');
+  }
+}
+function stopCamera(){
+  if(cameraStream){cameraStream.getTracks().forEach(track=>track.stop());cameraStream=null;}
+  const video=document.getElementById('cameraPreview');
+  if(video){video.pause();video.srcObject=null;video.style.display='none';}
+  const capture=document.getElementById('captureBtn');
+  if(capture)capture.style.display='none';
+}
+function capturePhoto(){
+  const video=document.getElementById('cameraPreview');
+  if(!cameraStream || !video.videoWidth){alert('Camera is not ready yet.');return;}
+  const canvas=document.createElement('canvas');
+  canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+  canvas.toBlob(blob=>{
+    if(!blob){alert('Could not capture photo. Please try again.');return;}
+    const file=new File([blob],'plant-camera.jpg',{type:'image/jpeg'});
+    displaySelectedPlant(file);
+  },'image/jpeg',0.9);
+}
+function loadPlant(event){
+  const file=event.target.files && event.target.files[0];
+  event.target.value='';
+  if(!file)return;
+  if(!file.type.startsWith('image/')){alert('Please select an image.');return;}
+  displaySelectedPlant(file);
+}
+function displaySelectedPlant(file){
+  stopCamera();
+  selectedPlantFile=file;
+  if(currentPreviewURL)URL.revokeObjectURL(currentPreviewURL);
+  currentPreviewURL=URL.createObjectURL(file);
+  const preview=document.getElementById('preview');
+  preview.src=currentPreviewURL;preview.style.display='block';
+  document.getElementById('placeholder').style.display='none';
+  document.getElementById('scanHint').textContent='Image ready for identification';
+  document.getElementById('result').style.display='block';
+  document.getElementById('resultTitle').textContent='Image Selected Successfully!';
+  document.getElementById('resultText').textContent='Now tap Identify Plant with AI.';
+  showScreen('scanner');
+}
+function prepareImage(file){
+  return new Promise((resolve,reject)=>{
+    const image=new Image();const reader=new FileReader();
+    reader.onload=function(event){
+      image.onload=function(){
+        const canvas=document.createElement('canvas');const maxSize=1200;
+        let width=image.width,height=image.height;
+        if(width>height&&width>maxSize){height=Math.round(height*maxSize/width);width=maxSize;}
+        else if(height>maxSize){width=Math.round(width*maxSize/height);height=maxSize;}
+        canvas.width=width;canvas.height=height;
+        canvas.getContext('2d').drawImage(image,0,0,width,height);
+        resolve(canvas.toDataURL('image/jpeg',0.85));
+      };
+      image.onerror=reject;image.src=event.target.result;
+    };
+    reader.onerror=reject;reader.readAsDataURL(file);
+  });
+}
+async function identifyPlant(){
+  if(!selectedPlantFile){alert('Please select or capture a plant image first.');return;}
+  const button=document.getElementById('identifyBtn');
+  const title=document.getElementById('resultTitle');
+  const text=document.getElementById('resultText');
+  button.disabled=true;button.textContent='⏳ Identifying Plant...';
+  document.getElementById('result').style.display='block';
+  title.textContent='🌱 AI is examining your plant...';
+  text.textContent='Please wait. This may take a few seconds.';
+  try{
+    const base64Image=await prepareImage(selectedPlantFile);
+    const response=await fetch(BACKEND_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({image:base64Image})});
+    if(!response.ok)throw new Error('Backend request failed: '+response.status);
+    const data=await response.json();
+    if(data.error)throw new Error(data.error);
+    if(!data.results||data.results.length===0)throw new Error('No plant match found. Try another clear photo.');
+    const plant=data.results[0];const species=plant.species||{};
+    const scientificName=species.scientificNameWithoutAuthor||species.scientificName||'Unknown';
+    const commonNames=species.commonNames||[];
+    const confidence=plant.score!==undefined?(plant.score*100).toFixed(1)+'%':'Not available';
+    title.textContent='🌿 Plant Identified!';
+    text.innerHTML=`<strong>Scientific Name:</strong><br>${escapeHTML(scientificName)}<br><br><strong>Common Names:</strong><br>${commonNames.length?commonNames.map(escapeHTML).join(', '):'Not available'}<br><br><strong>AI Confidence:</strong><br>${escapeHTML(confidence)}<br><br><span style="color:#a5ed80">Identification is an AI estimate. Please verify important results.</span>`;
+  }catch(error){
+    title.textContent='⚠️ Identification Failed';
+    text.textContent=error.message+' Please check your internet connection and try again.';
+  }
+  button.disabled=false;button.textContent='🌱 Identify Plant with AI';
+}
+function escapeHTML(value){
+  return String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+}
+</script>
+</body>
+</html>
