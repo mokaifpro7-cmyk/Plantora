@@ -1,0 +1,699 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#071408">
+<title>PLANTORA</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif}
+body{background:#071408;color:white;padding-bottom:85px;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:22px 20px}
+.logo{font-size:25px;font-weight:bold;color:#a5ed80}
+.profile{background:#244c2a;border-radius:50%;width:43px;height:43px;display:grid;place-items:center}
+.screen{display:none;padding:12px 20px}
+.screen.active{display:block}
+h1{font-size:26px}
+h2{font-size:21px}
+.muted{color:#9caf9c;font-size:14px;line-height:1.6;margin-top:8px}
+.greeting{margin:25px 0 30px}
+.quick-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.action{background:#193b23;border:1px solid #52704b;color:white;border-radius:25px;height:115px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:12px}
+.action span{font-size:27px}
+.action.active{background:#a5ed27;color:#10210d}
+.quick-panel,.plant-card,.info-card,.diagnosis-banner{background:linear-gradient(145deg,#214726,#102919);border:1px solid #4b7045;border-radius:20px;padding:18px;margin-top:20px}
+.quick-panel p,.info-card p{color:#b1c5b1;font-size:13px;line-height:1.7;margin:10px 0}
+.panel-btn,.upload-btn{padding:14px;border:1px solid #547b4c;border-radius:12px;background:#294d2d;color:white;font-weight:bold;width:100%;margin-top:10px}
+.main-btn{width:100%;padding:15px;border:0;border-radius:13px;background:linear-gradient(90deg,#a5ed27,#39c46b);color:#10210d;font-weight:bold;font-size:15px;margin-top:13px}
+.main-btn:disabled{opacity:.5}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.stat{background:#183720;border:1px solid #355d3a;border-radius:25px;padding:18px}
+.stat strong{font-size:23px}
+.stat p{font-size:12px;color:#a7bba8;margin-top:5px}
+.section-title{margin:27px 0 12px}
+.scanner-box{position:relative;width:100%;height:330px;border-radius:20px;background:#102317;border:1px solid #436b45;overflow:hidden;display:flex;align-items:center;justify-content:center;margin-top:20px}
+.scanner-box img,.scanner-box video{width:100%;height:100%;object-fit:contain;display:none}
+.scanner-placeholder{font-size:75px}
+.scan-frame{position:absolute;width:190px;height:190px;border:3px solid #a5ed80;border-radius:22px;pointer-events:none}
+.scan-hint{position:absolute;bottom:12px;background:#244b2bdc;border-radius:20px;padding:10px 14px;font-size:12px}
+.upload-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.upload-btn{margin:0;cursor:pointer}
+.result{display:none;margin-top:18px;background:#193a21;border:1px solid #426b40;padding:18px;border-radius:17px}
+.result h3{color:#a5ed80;margin-bottom:10px}
+.note{background:#2b351c;border:1px solid #687b38;border-radius:14px;padding:13px;color:#d7e7bd;font-size:12px;line-height:1.6;margin-top:15px}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#102619;border-top:1px solid #345a38;display:flex;justify-content:space-around;padding:12px 2px;z-index:100}
+.nav-item{background:none;border:0;color:#849c88;font-size:10px;flex:1}
+.nav-item span{display:block;font-size:20px;margin-bottom:5px}
+.nav-item.active{color:#a5ed80}
+.empty{text-align:center;padding:45px 10px}
+input[type=file]{display:none}
+.auth-overlay{
+  display:none;
+  position:fixed;
+  inset:0;
+  background:#000b;
+  z-index:999;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+}
+.auth-box{
+  width:100%;
+  max-width:380px;
+  background:#102919;
+  border:1px solid #52704b;
+  border-radius:22px;
+  padding:24px;
+}
+.auth-box h2{
+  color:#a5ed80;
+  margin-bottom:10px;
+}
+.auth-input{
+  width:100%;
+  padding:14px;
+  margin-top:13px;
+  border:1px solid #52704b;
+  border-radius:12px;
+  background:#193b23;
+  color:white;
+  outline:none;
+}
+.auth-message{
+  font-size:12px;
+  color:#a5ed80;
+  margin-top:12px;
+  }
+</style>
+</head>
+
+<body>
+<header>
+<div class="logo">🌿 PLANTORA</div>
+<button class="profile" onclick="openAuth()" style="border:0;color:white;font-size:20px;cursor:pointer"> 👤 </button>
+</header>
+
+<section class="screen active" id="home">
+<div class="greeting">
+<h1>Hi, Plant Lover! 🌱</h1>
+<p class="muted">It's plant care time!</p>
+</div>
+
+<div class="quick-actions">
+<button class="action active" onclick="selectAction('review',this)"><span>🌱</span>Review</button>
+<button class="action" onclick="selectAction('water',this)"><span>💧</span>Water</button>
+<button class="action" onclick="selectAction('fertilize',this)"><span>🌿</span>Fertilize</button>
+<button class="action" onclick="selectAction('measure',this)"><span>📷</span>Measure</button>
+</div>
+
+<div class="quick-panel" id="quickPanel">
+<h2>🌱 Plant Review</h2>
+<p>Check your plant and identify it.</p>
+<button class="panel-btn" onclick="showScreen('scanner')">📷 Scan Your Plant</button>
+<button class="panel-btn" onclick="showScreen('plants')">🪴 My Plant History</button>
+</div>
+
+<div class="stats">
+<div class="stat"><strong id="plantCount">00</strong><p>My Plants</p></div>
+<div class="stat"><strong>--</strong><p>Health Score</p></div>
+</div>
+
+<h2 class="section-title">Plant Care Activity</h2>
+<div style="height:12px;background:#25422a;border-radius:20px">
+<div style="width:65%;height:12px;background:#a5ed27;border-radius:20px"></div>
+</div>
+
+<div class="diagnosis-banner">
+<h2>🩺 Plant Diagnosis</h2>
+<p class="muted">Check your plant's health.</p>
+<button class="main-btn" onclick="showScreen('diagnosis')">Open Plant Diagnosis →</button>
+</div>
+
+<h2 class="section-title">My Plants</h2>
+<div class="plant-card">
+<div style="font-size:70px;text-align:center;padding:20px">🪴</div>
+<h3>My Green Plant</h3>
+<p class="muted">Scan to identify your plant.</p>
+</div>
+</section>
+
+<section class="screen" id="scanner">
+<h1>Plant Scanner 📷</h1>
+<p class="muted">Capture a clear picture of your plant for identification.</p>
+
+<div class="scanner-box" id="plantBox">
+<div class="scanner-placeholder" id="placeholder">🌿</div>
+<img id="preview" alt="Plant preview">
+<video id="plantVideo" autoplay playsinline muted></video>
+<div class="scan-frame"></div>
+<div class="scan-hint">Keep your plant inside the frame</div>
+</div>
+
+<div class="upload-row">
+<button class="upload-btn" onclick="openCamera('plant')">📷 Camera</button>
+<button class="upload-btn" onclick="document.getElementById('plantGallery').click()">🖼️ Gallery</button>
+</div>
+
+<div class="upload-row">
+<button class="upload-btn" id="plantCapture" style="display:none" onclick="capturePhoto('plant')">📸 Capture Photo</button>
+<button class="upload-btn" id="plantClose" style="display:none" onclick="stopCamera()">✖ Close Camera</button>
+</div>
+
+<input type="file" id="plantGallery" accept="image/*" onchange="loadPhoto(event,'plant')">
+
+<button class="main-btn" id="identifyBtn" onclick="identifyPlant()">🌱 Identify Plant with AI</button>
+<div class="result" id="result">
+<h3 id="resultTitle">Plant Identification</h3>
+<p class="muted" id="resultText">Select a plant image to begin.</p>
+</div>
+</section>
+
+<section class="screen" id="diagnosis">
+<h1>Plant Diagnosis 🩺</h1>
+<p class="muted">Choose a clear photo of the affected plant or leaf.</p>
+
+<div class="scanner-box" id="diagnosisBox">
+<div class="scanner-placeholder" id="diagnosisPlaceholder">🩺🌿</div>
+<img id="diagnosisPreview" alt="Diagnosis preview">
+<video id="diagnosisVideo" autoplay playsinline muted></video>
+<div class="scan-frame"></div>
+<div class="scan-hint">Keep the leaf clearly visible</div>
+</div>
+
+<div class="upload-row">
+<button class="upload-btn" onclick="openCamera('diagnosis')">📷 Camera</button>
+<button class="upload-btn" onclick="document.getElementById('diagnosisGallery').click()">🖼️ Gallery</button>
+</div>
+
+<div class="upload-row">
+<button class="upload-btn" id="diagnosisCapture" style="display:none" onclick="capturePhoto('diagnosis')">📸 Capture Photo</button>
+<button class="upload-btn" id="diagnosisClose" style="display:none" onclick="stopCamera()">✖ Close Camera</button>
+</div>
+
+<input type="file" id="diagnosisGallery" accept="image/*" onchange="loadPhoto(event,'diagnosis')">
+
+<button class="main-btn" onclick="diagnosePlant()">🩺 Check Plant Health</button>
+<div class="result" id="diagnosisResult">
+<h3 id="diagnosisTitle">Diagnosis</h3>
+<p class="muted" id="diagnosisText">Select a plant photo to begin.</p>
+</div>
+<div class="note">Disease-detection AI is not connected yet. A real diagnosis service is needed for actual analysis.</div>
+</section>
+
+<section class="screen" id="plants">
+<h1>My Plants 🌱</h1>
+<p class="muted">Your personal plant collection.</p>
+<div class="empty">
+<div style="font-size:65px">🪴</div>
+<h3>No Identified Plants Yet</h3>
+<button class="main-btn" onclick="showScreen('scanner')">Scan a Plant</button>
+</div>
+</section>
+
+<section class="screen" id="water">
+<h1>Water Monitor 💧</h1>
+<div class="info-card">
+<h3>💧 Soil Moisture</h3>
+<h2 style="margin:20px 0">Not Measured</h2>
+<p>Accurate readings require a physical soil moisture sensor.</p>
+</div>
+<div class="info-card">
+<h3>🌱 Watering Guide</h3>
+<p>Different plants need different amounts of water.</p>
+</div>
+</section>
+
+<section class="screen" id="assistant">
+<h1>Plant AI Assistant 🤖</h1>
+<div class="info-card">
+<h3>Coming Soon</h3>
+<p>Ask questions about plants, fertilizers and plant care.</p>
+</div>
+</section>
+<div class="auth-overlay" id="authOverlay">
+  <div class="auth-box">
+    <h2>🌿 PLANTORA</h2>
+    <p class="muted" id="authHeading">Welcome Back!</p>
+<div id="profileDetails" style="display:none;margin:18px 0;padding:16px;background:#193b23;border-radius:14px;">
+  <p style="color:#a5ed80;margin-bottom:10px;">👤 Your Profile</p>
+  <p id="profileName" style="color:white;margin-bottom:8px;"></p>
+  <p id="profileEmail" style="color:#b5c9b5;"></p>
+  <p style="color:#a5ed80;margin-top:10px;">🟢 Account Active</p>
+</div>
+    <input class="auth-input" id="authName"
+      type="text" placeholder="Your Name"
+      style="display:none">
+
+    <input class="auth-input" id="authEmail"
+      type="email" placeholder="Email Address">
+
+    <input class="auth-input" id="authPassword"
+      type="password" placeholder="Password">
+
+    <button class="main-btn" id="authSubmit"
+      onclick="handleAuth()">Login</button>
+
+   <button class="panel-btn" id="authSwitch"
+  onclick="switchAuth()">Create New Account</button>
+<button class="panel-btn" id="forgotPassword" onclick="resetPassword()">Forgot Password?</button>
+    <button class="panel-btn"
+      onclick="closeAuth()">Close</button>
+
+    <button class="panel-btn" id="authLogout"
+      onclick="logoutUser()" style="display:none">
+      Logout
+    </button>
+
+    <p class="auth-message" id="authMessage"></p>
+  </div>
+</div>
+<nav class="bottom-nav">
+<button class="nav-item active" onclick="showScreen('home',this)"><span>⌂</span>Home</button>
+<button class="nav-item" onclick="showScreen('scanner',this)"><span>📷</span>Scan</button>
+<button class="nav-item" onclick="showScreen('diagnosis',this)"><span>🩺</span>Diagnosis</button>
+<button class="nav-item" onclick="showScreen('plants',this)"><span>🌱</span>Plants</button>
+<button class="nav-item" onclick="showScreen('water',this)"><span>💧</span>Water</button>
+<button class="nav-item" onclick="showScreen('assistant',this)"><span>🤖</span>AI</button>
+</nav>
+
+<script>
+const BACKEND_URL = "https://script.google.com/macros/s/AKfycbytX7cQj5fXqgFgjlZbfvxfen6wYvpQBvm9baUcN4UTj4gX0UdW1e_LoUkz1wiYI-da/exec";
+
+let selectedPlantFile = null;
+let diagnosisPhotoFile = null;
+let liveStream = null;
+let cameraMode = null;
+let plantURL = null;
+let diagnosisURL = null;
+
+function showScreen(id,button){
+if(liveStream && id !== (cameraMode === 'plant' ? 'scanner' : 'diagnosis')) stopCamera();
+document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+const target=document.getElementById(id);
+if(!target)return;
+target.classList.add('active');
+document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+if(button)button.classList.add('active');
+else document.querySelectorAll('.nav-item').forEach(n=>{
+if(n.getAttribute('onclick')?.includes("'"+id+"'"))n.classList.add('active');
+});
+window.scrollTo(0,0);
+}
+
+function selectAction(type,el){
+document.querySelectorAll('.action').forEach(a=>a.classList.remove('active'));
+el.classList.add('active');
+const content={
+review:`<h2>🌱 Plant Review</h2><p>Identify your plant and review its details.</p><button class="panel-btn" onclick="showScreen('scanner')">📷 Scan Your Plant</button><button class="panel-btn" onclick="showScreen('plants')">🪴 My Plant History</button>`,
+water:`<h2>💧 Water Monitor</h2><p>Understand your plant's watering requirements.</p><button class="panel-btn" onclick="showScreen('water')">Check Moisture Status</button>`,
+fertilize:`<h2>🌿 Fertilizer Guide</h2><p>Explore plant nutrition.</p><button class="panel-btn" onclick="showScreen('plants')">Select Your Plant</button>`,
+measure:`<h2>📷 Plant Scanner</h2><p>Capture a plant image.</p><button class="panel-btn" onclick="showScreen('scanner')">Open Plant Scanner</button>`
+};
+document.getElementById('quickPanel').innerHTML=content[type];
+}
+
+async function openCamera(mode){
+stopCamera();
+if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+alert("Live camera requires HTTPS. Open your GitHub Pages website in Chrome and allow camera permission.");
+return;
+}
+try{
+liveStream=await navigator.mediaDevices.getUserMedia({
+video:{facingMode:{ideal:"environment"}},
+audio:false
+});
+cameraMode=mode;
+const isPlant=mode==='plant';
+const video=document.getElementById(isPlant?'plantVideo':'diagnosisVideo');
+video.srcObject=liveStream;
+video.style.display='block';
+document.getElementById(isPlant?'placeholder':'diagnosisPlaceholder').style.display='none';
+document.getElementById(isPlant?'preview':'diagnosisPreview').style.display='none';
+document.getElementById(isPlant?'plantCapture':'diagnosisCapture').style.display='block';
+document.getElementById(isPlant?'plantClose':'diagnosisClose').style.display='block';
+}catch(error){
+stopCamera();
+alert("Camera could not open. Allow camera permission in Chrome site settings. "+error.message);
+}
+}
+
+function stopCamera(){
+if(liveStream){
+liveStream.getTracks().forEach(track=>track.stop());
+liveStream=null;
+}
+['plantVideo','diagnosisVideo'].forEach(id=>{
+const video=document.getElementById(id);
+video.pause();
+video.srcObject=null;
+video.style.display='none';
+});
+['plantCapture','diagnosisCapture','plantClose','diagnosisClose'].forEach(id=>{
+document.getElementById(id).style.display='none';
+});
+cameraMode=null;
+}
+
+function capturePhoto(mode){
+if(!liveStream || cameraMode!==mode)return;
+const video=document.getElementById(mode==='plant'?'plantVideo':'diagnosisVideo');
+if(!video.videoWidth){
+alert("Camera is starting. Please wait a moment.");
+return;
+}
+const canvas=document.createElement('canvas');
+canvas.width=video.videoWidth;
+canvas.height=video.videoHeight;
+canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+canvas.toBlob(blob=>{
+if(!blob)return;
+const file=new File([blob],"plant-photo.jpg",{type:"image/jpeg"});
+stopCamera();
+displayPhoto(file,mode);
+},'image/jpeg',0.9);
+}
+
+function loadPhoto(event,mode){
+const file=event.target.files?.[0];
+event.target.value='';
+if(!file)return;
+displayPhoto(file,mode);
+}
+
+function displayPhoto(file,mode){
+if(!file.type.startsWith('image/')){
+alert("Please select an image.");
+return;
+}
+stopCamera();
+if(mode==='plant'){
+selectedPlantFile=file;
+if(plantURL)URL.revokeObjectURL(plantURL);
+plantURL=URL.createObjectURL(file);
+const img=document.getElementById('preview');
+img.src=plantURL;
+img.style.display='block';
+document.getElementById('placeholder').style.display='none';
+document.getElementById('result').style.display='block';
+document.getElementById('resultTitle').textContent='Image Selected Successfully!';
+document.getElementById('resultText').textContent='Now tap Identify Plant with AI.';
+showScreen('scanner');
+}else{
+diagnosisPhotoFile=file;
+if(diagnosisURL)URL.revokeObjectURL(diagnosisURL);
+diagnosisURL=URL.createObjectURL(file);
+const img=document.getElementById('diagnosisPreview');
+img.src=diagnosisURL;
+img.style.display='block';
+document.getElementById('diagnosisPlaceholder').style.display='none';
+document.getElementById('diagnosisResult').style.display='block';
+document.getElementById('diagnosisTitle').textContent='Photo Selected Successfully!';
+document.getElementById('diagnosisText').textContent='Photo ready. AI diagnosis backend is not connected yet.';
+showScreen('diagnosis');
+}
+}
+
+
+function diagnosePlant(){
+  const result = document.getElementById('diagnosisResult');
+  const title = document.getElementById('diagnosisTitle');
+  const text = document.getElementById('diagnosisText');
+
+  result.style.display = 'block';
+
+  if(!diagnosisPhotoFile){
+    title.textContent = '📷 Photo Required';
+    text.textContent = 'Please take a photo or choose one from your gallery first.';
+    return;
+  }
+
+  title.textContent = '🌿 Photo Ready for Diagnosis';
+
+  
+text.innerHTML = `
+  <div style="display:grid;gap:12px;margin-top:15px;">
+
+    <div class="quick-panel">
+      <h3>🌿 Plant Condition</h3>
+      <p>Waiting for AI analysis...</p>
+    </div>
+
+    <div class="quick-panel">
+      <h3>🦠 Possible Disease</h3>
+      <p>Not analysed yet.</p>
+    </div>
+
+    <div class="quick-panel">
+      <h3>⚠️ Severity Level</h3>
+      <p>Not available.</p>
+    </div>
+
+    <div class="quick-panel">
+      <h3>💊 Suggested Treatment</h3>
+      <p>Waiting for AI recommendations.</p>
+    </div>
+
+    <div class="quick-panel">
+      <h3>🛡️ Prevention Tips</h3>
+      <p>Waiting for AI recommendations.</p>
+    </div>
+
+  </div>
+`;
+
+}
+
+
+function prepareImage(file){
+return new Promise((resolve,reject)=>{
+const image=new Image();
+const reader=new FileReader();
+reader.onload=e=>{
+image.onload=()=>{
+const canvas=document.createElement('canvas');
+const max=1200;
+let w=image.width,h=image.height;
+if(w>h&&w>max){h=Math.round(h*max/w);w=max;}
+else if(h>max){w=Math.round(w*max/h);h=max;}
+canvas.width=w;canvas.height=h;
+canvas.getContext('2d').drawImage(image,0,0,w,h);
+resolve(canvas.toDataURL('image/jpeg',0.85));
+};
+image.onerror=reject;
+image.src=e.target.result;
+};
+reader.onerror=reject;
+reader.readAsDataURL(file);
+});
+}
+
+async function identifyPlant(){
+if(!selectedPlantFile){
+alert("Please select a plant image first.");
+return;
+}
+const btn=document.getElementById('identifyBtn');
+const result=document.getElementById('result');
+const title=document.getElementById('resultTitle');
+const text=document.getElementById('resultText');
+btn.disabled=true;
+btn.textContent="⏳ Identifying Plant...";
+result.style.display='block';
+title.textContent="🌱 AI is examining your plant...";
+text.textContent="Please wait.";
+try{
+const base64=await prepareImage(selectedPlantFile);
+const response=await fetch(BACKEND_URL,{
+method:'POST',
+headers:{'Content-Type':'text/plain;charset=utf-8'},
+body:JSON.stringify({image:base64})
+});
+if(!response.ok)throw new Error("Backend request failed: "+response.status);
+const data=await response.json();
+if(data.error)throw new Error(data.error);
+if(!data.results?.length)throw new Error("No plant match found. Try another photo.");
+const plant=data.results[0];
+const species=plant.species||{};
+const scientific=species.scientificNameWithoutAuthor||species.scientificName||"Unknown";
+const names=species.commonNames||[];
+const confidence=plant.score!==undefined?(plant.score*100).toFixed(1)+"%":"Not available";
+title.textContent="🌿 Plant Identified!";
+text.innerHTML="<strong>Scientific Name:</strong><br>"+escapeHTML(scientific)+"<br><br><strong>Common Names:</strong><br>"+(names.length?names.map(escapeHTML).join(", "):"Not available")+"<br><br><strong>AI Confidence:</strong><br>"+escapeHTML(confidence);
+}catch(error){
+title.textContent="⚠️ Identification Failed";
+text.textContent=error.message+" Check internet connection and try again.";
+}finally{
+btn.disabled=false;
+btn.textContent="🌱 Identify Plant with AI";
+}
+}
+
+function escapeHTML(value){
+return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+
+import {
+  getAuth,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  updateProfile,
+  signOut,
+  onAuthStateChanged,
+  sendPasswordResetEmail
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+const firebaseConfig = {
+  apiKey: "AIzaSyCo1LyEkAeNKQKywljqzbJ8VQXazMAJd6o",
+  authDomain: "plantora-ae838.firebaseapp.com",
+  projectId: "plantora-ae838",
+  storageBucket: "plantora-ae838.firebasestorage.app",
+  messagingSenderId: "157943173302",
+  appId: "1:157943173302:web:ee58aa03b76edf7a685617"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+let signupMode = false;
+
+window.openAuth = function() {
+  document.getElementById("authOverlay").style.display = "flex";
+  document.getElementById("authMessage").textContent = "";
+};
+
+window.closeAuth = function() {
+  document.getElementById("authOverlay").style.display = "none";
+};
+
+window.switchAuth = function() {
+  signupMode = !signupMode;
+
+  document.getElementById("authHeading").textContent =
+    signupMode ? "Create Your Account" : "Welcome Back!";
+
+  document.getElementById("authName").style.display =
+    signupMode ? "block" : "none";
+
+  document.getElementById("authSubmit").textContent =
+    signupMode ? "Sign Up" : "Login";
+
+  document.getElementById("authSwitch").textContent =
+    signupMode ? "Already have an account? Login" : "Create New Account";
+
+  document.getElementById("authMessage").textContent = "";
+};
+
+window.handleAuth = async function() {
+  const name = document.getElementById("authName").value.trim();
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+  const message = document.getElementById("authMessage");
+  const button = document.getElementById("authSubmit");
+
+  if (!email || !password || (signupMode && !name)) {
+    message.textContent = "Please fill all required fields.";
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = "Please wait...";
+
+  try {
+    if (signupMode) {
+      const credential = await createUserWithEmailAndPassword(
+        auth, email, password
+      );
+
+      await updateProfile(credential.user, {
+        displayName: name
+      });
+
+      message.textContent = "Account created successfully!";
+    } else {
+      await signInWithEmailAndPassword(auth, email, password);
+      message.textContent = "Login successful!";
+    }
+
+    document.querySelector(".profile").textContent = "👤";
+    setTimeout(window.closeAuth, 1000);
+
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+window.resetPassword = async function() {
+  const email = document.getElementById("authEmail").value.trim();
+  const message = document.getElementById("authMessage");
+
+  if (!email) {
+    message.textContent = "Please enter your email address first.";
+    return;
+  }
+
+  try {
+    await sendPasswordResetEmail(auth, email);
+    message.textContent = "Password reset link sent! Check your email.";
+  } catch (error) {
+    message.textContent = error.message;
+  }
+};
+window.logoutUser = async function() {
+  await signOut(auth);
+  document.getElementById("authMessage").textContent = "Logged out successfully.";
+};
+
+onAuthStateChanged(auth, user => {
+  const profile = document.querySelector(".profile");
+
+  profile.textContent = user ? "🌿" : "👤";
+
+  document.getElementById("authLogout").style.display =
+    user ? "block" : "none";
+
+  document.getElementById("profileDetails").style.display =
+    user ? "block" : "none";
+
+  if (user) {
+    document.getElementById("authHeading").textContent =
+      "Welcome to PLANTORA!";
+
+    document.getElementById("profileName").textContent =
+      "Name: " + (user.displayName || "Not provided");
+
+    document.getElementById("profileEmail").textContent =
+      "Email: " + user.email;
+
+    document.getElementById("authSubmit").style.display = "none";
+    document.getElementById("authSwitch").style.display = "none";
+    document.getElementById("authName").style.display = "none";
+    document.getElementById("authEmail").style.display = "none";
+    document.getElementById("authPassword").style.display = "none";
+
+  } else {
+    document.getElementById("profileDetails").style.display = "none";
+
+    document.getElementById("authHeading").textContent =
+      "Welcome Back!";
+
+    document.getElementById("authSubmit").style.display = "block";
+    document.getElementById("authSwitch").style.display = "block";
+    document.getElementById("authEmail").style.display = "block";
+    document.getElementById("authPassword").style.display = "block";
+
+    signupMode = false;
+  }
+});
+</script> 
+</body>
+</html>
